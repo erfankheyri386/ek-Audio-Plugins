@@ -30,6 +30,8 @@ jobs:
           Set-Content $f.FullName $c
           Copy-Item "source-overrides/BackVerb/PluginProcessor.cpp" (Join-Path $p "BackVerb/PluginProcessor.cpp") -Force
           Copy-Item "source-overrides/StutterVox/PluginProcessor.cpp" (Join-Path $p "StutterVox/PluginProcessor.cpp") -Force
+          Copy-Item "source-overrides/EKCaptureCore.h" (Join-Path $p "BackVerb/EKCaptureCore.h") -Force
+          Copy-Item "source-overrides/EKCaptureCore.h" (Join-Path $p "StutterVox/EKCaptureCore.h") -Force
           "PROJECT_DIR=$p" | Out-File $env:GITHUB_ENV -Append
 
       - name: Configure
