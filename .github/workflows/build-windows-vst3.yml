@@ -3,43 +3,42 @@ name: Build Windows VST3
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '*.zip'
-      - '.github/workflows/build-windows-vst3.yml'
+    branches: [main, master]
 
 jobs:
   build:
     runs-on: windows-2022
-
     steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Get JUCE
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: juce-framework/JUCE
+          ref: 8.0.6
           path: JUCE
 
-      - name: Extract project ZIP
+      - name: Extract and fix project
         shell: pwsh
         run: |
-          $zip = Get-ChildItem -Path . -Filter "*.zip" | Select-Object -First 1
-          if (-not $zip) { throw "Project ZIP not found" }
-          Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\project" -Force
-          $cmakeFile = Get-ChildItem "$env:RUNNER_TEMP\project" -Filter "CMakeLists.txt" -Recurse | Select-Object -First 1
-          if (-not $cmakeFile) { throw "CMakeLists.txt not found" }
-          "PROJECT_DIR=$($cmakeFile.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $zip = Get-ChildItem -Filter "*.zip" | Select-Object -First 1
+          Expand-Archive $zip.FullName "$env:RUNNER_TEMP\project" -Force
+          $f = Get-ChildItem "$env:RUNNER_TEMP\project" -Filter CMakeLists.txt -Recurse | Select-Object -First 1
+          $p = $f.Directory.FullName
+          $c = Get-Content $f.FullName -Raw
+          $c = $c -replace '(?m)(?=^target_sources\(ek_BackVerb)', "juce_generate_juce_header(ek_BackVerb)`r`n"
+          $c = $c -replace '(?m)(?=^target_sources\(ek_StutterVox)', "juce_generate_juce_header(ek_StutterVox)`r`n"
+          Set-Content $f.FullName $c
+          "PROJECT_DIR=$p" | Out-File $env:GITHUB_ENV -Append
 
       - name: Configure
-        run: cmake -S "$env:PROJECT_DIR" -B build -DJUCE_DIR="${{ github.workspace }}/JUCE"
+        run: cmake -S "$env:PROJECT_DIR" -B build -DJUCE_DIR="${{ github.workspace }}/JUCE" -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build VST3
+      - name: Build
         run: cmake --build build --config Release --parallel 2
 
-      - name: Upload VST3 plugins
+      - name: Upload plugins
         uses: actions/upload-artifact@v4
         with:
-          name: ek-Windows-VST3
-          path: build/**/Release/VST3/*.vst3
+          name: ek-audio-plugins-vst3
+          path: build/*_artefacts/Release/VST3/*.vst3
           if-no-files-found: error
