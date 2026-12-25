@@ -28,6 +28,8 @@ jobs:
           $c = $c -replace '(?m)(?=^target_sources\(ek_BackVerb)', "juce_generate_juce_header(ek_BackVerb)`r`n"
           $c = $c -replace '(?m)(?=^target_sources\(ek_StutterVox)', "juce_generate_juce_header(ek_StutterVox)`r`n"
           Set-Content $f.FullName $c
+          Copy-Item "source-overrides/BackVerb/PluginProcessor.cpp" (Join-Path $p "BackVerb/PluginProcessor.cpp") -Force
+          Copy-Item "source-overrides/StutterVox/PluginProcessor.cpp" (Join-Path $p "StutterVox/PluginProcessor.cpp") -Force
           "PROJECT_DIR=$p" | Out-File $env:GITHUB_ENV -Append
 
       - name: Configure
