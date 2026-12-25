@@ -1,0 +1,46 @@
+name: Inspect plugin source archive
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract and inspect source
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter "*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Source ZIP not found" }
+          $out = Join-Path $env:RUNNER_TEMP "ek-source"
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $out -Force
+          Write-Output "=== SOURCE FILE TREE ==="
+          Get-ChildItem -LiteralPath $out -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($out.Length + 1)
+            Write-Output ("FILE: " + $rel + " | " + $_.Length + " bytes")
+          }
+          Write-Output "=== SOURCE TEXT FILES ==="
+          $files = Get-ChildItem -LiteralPath $out -Recurse -File | Where-Object {
+            $_.Extension -in @(".cpp", ".h", ".hpp", ".txt", ".md", ".cmake", ".json")
+          }
+          foreach ($f in $files) {
+            $rel = $f.FullName.Substring($out.Length + 1)
+            Write-Output ("===== BEGIN " + $rel + " =====")
+            Get-Content -LiteralPath $f.FullName -Raw
+            Write-Output ("===== END " + $rel + " =====")
+          }
+          $artifact = Join-Path $env:GITHUB_WORKSPACE "source-inspection"
+          New-Item -ItemType Directory -Path $artifact -Force | Out-Null
+          Copy-Item -Path (Join-Path $out "*") -Destination $artifact -Recurse -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ek-plugin-source-inspection
+          path: source-inspection
