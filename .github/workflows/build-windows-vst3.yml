@@ -1,0 +1,45 @@
+name: Build Windows VST3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build-windows-vst3.yml'
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Get JUCE
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          path: JUCE
+
+      - name: Extract project ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter "*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "Project ZIP not found" }
+          Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\project" -Force
+          $cmakeFile = Get-ChildItem "$env:RUNNER_TEMP\project" -Filter "CMakeLists.txt" -Recurse | Select-Object -First 1
+          if (-not $cmakeFile) { throw "CMakeLists.txt not found" }
+          "PROJECT_DIR=$($cmakeFile.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Configure
+        run: cmake -S "$env:PROJECT_DIR" -B build -DJUCE_DIR="${{ github.workspace }}/JUCE"
+
+      - name: Build VST3
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Upload VST3 plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: ek-Windows-VST3
+          path: build/**/Release/VST3/*.vst3
+          if-no-files-found: error
